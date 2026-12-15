@@ -1,14 +1,11 @@
 import { generateBlockId } from '../src/utils/id';
 
-import { sanitizeHTML } from '../src/utils/sanitize';
+import { sanitizeRich } from './emailBrowser';
 import type { Variable } from '../src/types';
 
+import { mergeText, visible } from './conditions';
 export const resolve = (s: string, vars: Variable[]) =>
-  s.replace(
-    /\{\{\s*(\w+)\s*\}\}|\{(\w+)\}/g,
-    (match: string, one: string, two: string) =>
-      vars.find((v) => v.key === (one || two))?.sample ?? match,
-  );
+  mergeText(s, (key) => vars.find((v) => v.key === key)?.sample);
 export type Kind =
   | 'heading'
   | 'text'
@@ -29,6 +26,7 @@ export type Block = {
   align?: 'left' | 'center' | 'right';
   color?: string;
   height?: number;
+  when?: string;
 };
 export type Message = { subject: string; blocks: Block[]; plain: string | null; sms: string };
 export type Version = { id: number; note: string; date: string; content: Message };
@@ -68,13 +66,17 @@ export function block(kind: Kind, value?: string): Block {
 }
 export function plain(html: string) {
   const el = document.createElement('div');
-  el.innerHTML = sanitizeHTML(html);
-  el.querySelectorAll('a').forEach((a) => a.append(' (' + a.getAttribute('href') + ')'));
+  el.innerHTML = sanitizeRich(html);
+  el.querySelectorAll('a[href]').forEach((a) => a.append(' (' + a.getAttribute('href') + ')'));
   el.querySelectorAll('p,li,br,h1,h2,h3').forEach((p) => p.after('\n'));
   return (el.textContent || '').trim();
 }
-export const autoText = (m: Message) =>
-  m.blocks
+export const visibleBlocks = (m: Message, vars?: Variable[]) =>
+  vars
+    ? m.blocks.filter((b) => visible(b.when, (k) => vars.find((v) => v.key === k)?.sample))
+    : m.blocks;
+export const autoText = (m: Message, vars?: Variable[]) =>
+  visibleBlocks(m, vars)
     .map((b) => {
       if (b.kind === 'button') return b.value + ' — ' + b.href;
       if (b.kind === 'progress') return b.value + '\n{{raised}} of {{goal}} ({{progress}})';

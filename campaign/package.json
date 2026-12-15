@@ -1,6 +1,6 @@
 {
   "name": "@myschoolfundraiser/react-email-editor",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "type": "module",
   "private": true,
   "files": [
@@ -12,7 +12,12 @@
       "types": "./dist/types/campaign/index.d.ts",
       "import": "./dist/editor.js"
     },
-    "./styles.css": "./dist/style.css"
+    "./styles.css": "./dist/style.css",
+    "./email-html": {
+      "types": "./dist/types/campaign/emailServer.d.ts",
+      "browser": "./dist/emailBrowser.js",
+      "default": "./dist/emailServer.js"
+    }
   },
   "scripts": {
     "build": "vite build && tsc -p . && cp ../LICENSE ./LICENSE"
@@ -29,6 +34,11 @@
     "@codemirror/state": "6.7.6",
     "@codemirror/view": "6.44.3",
     "@lezer/highlight": "1.2.5",
+    "@types/sanitize-html": "2.16.2",
     "lucide-react": "0.545.0"
+  },
+  "dependencies": {
+    "dompurify": "3.5.1",
+    "sanitize-html": "2.18.2"
   }
 }

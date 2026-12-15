@@ -1,3 +1,7 @@
+import { TokenArea } from './TokenArea';
+import { describeRule } from './conditions';
+import { ConditionBuilder } from './ConditionBuilder';
+import { safeLink, linkKeys } from './emailPolicy';
 import React, { useEffect, useRef, useState } from 'react';
 export type { EditorProps, Template, Contact, Message, Block, Command } from './model';
 export { block, autoText, plain } from './model';
@@ -68,6 +72,8 @@ import { SourceCanvas } from './SourceCanvas';
 import './styles.css';
 
 type Dialog =
+  | 'condition'
+  | 'visibility'
   | 'leave'
   | 'rename'
   | 'preview'
@@ -83,6 +89,11 @@ type Dialog =
   | null;
 export function CampaignEditor(props: EditorProps) {
   const { template: t, contacts: people, host, canPublish } = props;
+  const [rule, editRule] = useState<string>();
+  function openRule(key?: string) {
+    editRule(key);
+    dialog('condition');
+  }
   const [busy, setBusy] = useState(false);
   const error = props.error && (
     <>
@@ -345,6 +356,25 @@ export function CampaignEditor(props: EditorProps) {
     select(b?.id ?? 'subject');
     if (panel !== 'vars' && tab === 'Email') inspect(b ? 'options' : 'blocks');
   };
+  const linkPicker = (set: (href: string) => void) => (
+    <select
+      aria-label="Use a link variable"
+      className="linkChoices"
+      value=""
+      onChange={(e) => set('{{' + e.target.value + '}}')}
+    >
+      <option disabled value="">
+        Use a link variable…
+      </option>
+      {vars
+        .filter((v) => linkKeys.some((k) => k === v.key))
+        .map((v) => (
+          <option key={v.key} value={v.key}>
+            {v.label}
+          </option>
+        ))}
+    </select>
+  );
   const chooser = <Person people={people} i={contact} set={setContact} />;
   const formats = (c: Channel, set: (val: Channel) => void) => <Tabs tab={c} choose={set} />;
   const subject = (msg: Message = m) => (
@@ -502,6 +532,7 @@ export function CampaignEditor(props: EditorProps) {
                   <strong>Subject</strong>
                   <i />
                   <Rich
+                    editCondition={openRule}
                     value={m.subject}
                     vars={vars}
                     single
@@ -566,8 +597,20 @@ export function CampaignEditor(props: EditorProps) {
                         >
                           <GripVertical />
                         </button>
+                        {b.when && (
+                          <button
+                            className="ruleLabel"
+                            onClick={() => {
+                              focusBlock(b, true);
+                              dialog('visibility');
+                            }}
+                          >
+                            {describeRule(b.when)}
+                          </button>
+                        )}
                         {['heading', 'text'].includes(b.kind) ? (
                           <Rich
+                            editCondition={openRule}
                             value={b.value}
                             label={kinds[b.kind][0]}
                             vars={vars}
@@ -609,7 +652,7 @@ export function CampaignEditor(props: EditorProps) {
                           </button>
                         ))}
                     </div>
-                    <textarea
+                    <TokenArea
                       ref={area}
                       aria-label={tab}
                       placeholder="Write your message…"
@@ -671,6 +714,9 @@ export function CampaignEditor(props: EditorProps) {
                 <section>
                   <h3>Insert a variable</h3>
                   <p>Place your cursor in the message, then choose a variable.</p>
+                  <button className="conditionBtn outline" onClick={() => openRule()}>
+                    <CodeXml /> Insert conditional
+                  </button>
                   <label className="search">
                     <Search />
                     <input
@@ -699,7 +745,7 @@ export function CampaignEditor(props: EditorProps) {
                         >
                           <span>
                             {v.label}
-                            <small>{v.sample}</small>
+                            <small>{v.sample || 'Empty for this recipient'}</small>
                           </span>
                           <code>{'{' + v.key + '}'}</code>
                         </button>
@@ -790,12 +836,7 @@ export function CampaignEditor(props: EditorProps) {
                           onChange={(e) => patch(selected, { href: e.target.value }, 'href')}
                         />
                       </label>
-                      <button
-                        className="muted"
-                        onClick={() => patch(selected, { href: '{{donationLink}}' })}
-                      >
-                        Use donation link
-                      </button>
+                      {linkPicker((href) => patch(selected, { href }))}
                       <label>
                         Button color
                         <input
@@ -810,7 +851,7 @@ export function CampaignEditor(props: EditorProps) {
                     <>
                       <label>
                         Card text
-                        <textarea
+                        <TokenArea
                           rows={6}
                           onSelect={(e) => {
                             const { selectionStart: start, selectionEnd: end } = e.currentTarget;
@@ -874,6 +915,10 @@ export function CampaignEditor(props: EditorProps) {
                     </>
                   )}
                   <hr />
+                  <button className="outline" onClick={() => dialog('visibility')}>
+                    <CodeXml />
+                    {selected.when ? 'Edit visibility' : 'Show when…'}
+                  </button>
                   <label>Block actions</label>
                   <div className="format">
                     <button
@@ -1188,7 +1233,11 @@ export function CampaignEditor(props: EditorProps) {
                 busy ||
                 !(test === 'SMS' ? host.phone : host.email) ||
                 !(
-                  test === 'SMS' ? m.sms : test === 'Email' ? autoText(m) : (m.plain ?? autoText(m))
+                  test === 'SMS'
+                    ? m.sms
+                    : test === 'Email'
+                      ? autoText(m, vars)
+                      : (m.plain ?? autoText(m, vars))
                 ).trim()
               }
               className="primary"
@@ -1352,6 +1401,18 @@ export function CampaignEditor(props: EditorProps) {
           </footer>
         </Modal>
       )}
+      {modal === 'visibility' && selected && (
+        <ConditionBuilder
+          block
+          initial={selected.when}
+          vars={vars}
+          close={close}
+          insert={(when) => patch(selected, { when: when || undefined })}
+        />
+      )}
+      {modal === 'condition' && (
+        <ConditionBuilder initial={rule} vars={vars} close={close} insert={insert} />
+      )}
       {modal === 'link' && (
         <Modal title="Edit link" close={close}>
           <section>
@@ -1364,7 +1425,7 @@ export function CampaignEditor(props: EditorProps) {
                 placeholder="https://"
               />
             </label>
-            <button onClick={() => setLink('{{donationLink}}')}>Use donation link</button>
+            {linkPicker(setLink)}
           </section>
           {error && (
             <p className="modal-error" role="alert">
@@ -1381,9 +1442,7 @@ export function CampaignEditor(props: EditorProps) {
               Remove link
             </button>
             <button
-              disabled={
-                /[\s<>"]/.test(link) || !/^(https:\/\/|mailto:|\{\{donationLink\}\})/.test(link)
-              }
+              disabled={!safeLink(link)}
               className="primary"
               onClick={() => {
                 ctrl?.chain().focus().extendMarkRange('link').setLink({ href: link }).run();

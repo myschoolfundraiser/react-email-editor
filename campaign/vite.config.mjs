@@ -3,9 +3,24 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   plugins: [react()],
   build: {
-    lib: { entry: 'index.tsx', formats: ['es'], fileName: () => 'editor.js' },
+    lib: {
+      entry: {
+        editor: 'index.tsx',
+        emailBrowser: 'emailBrowser.ts',
+        emailServer: 'emailServer.ts',
+      },
+      formats: ['es'],
+      fileName: (_, name) => name + '.js',
+    },
     rollupOptions: {
-      external: ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client', 'lucide-react'],
+      external: [
+        'sanitize-html',
+        'react',
+        'react/jsx-runtime',
+        'react-dom',
+        'react-dom/client',
+        'lucide-react',
+      ],
     },
   },
   css: {

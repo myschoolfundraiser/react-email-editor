@@ -1,3 +1,5 @@
+import { VariableNode } from '../src/tiptap/VariableNode';
+import { describeRule } from './conditions';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useEditor, EditorContent, type Editor } from '@tiptap/react';
 import { getExtensions } from '../src/tiptap/extensions';
@@ -25,7 +27,15 @@ import {
   Search,
   Check,
 } from 'lucide-react';
-import { type Contact, resolve, type Block, type Kind, type Message, autoText } from './model';
+import {
+  type Contact,
+  resolve,
+  type Block,
+  type Kind,
+  type Message,
+  visibleBlocks,
+  autoText,
+} from './model';
 import type { Variable } from '../src/types';
 import { Summit } from './Summit';
 export const kinds: Record<Kind, [string, typeof Type]> = {
@@ -200,6 +210,7 @@ export function Rich({
   focus,
   change,
   label,
+  editCondition,
   single = false,
 }: {
   value: string;
@@ -207,17 +218,35 @@ export function Rich({
   focus: (x: Editor) => void;
   change: (v: string) => void;
   label: string;
+  editCondition(key: string): void;
   single?: boolean;
 }) {
-  const latest = useRef({ focus, change, vars });
-  latest.current = { focus, change, vars };
+  const latest = useRef({ focus, change, vars, editCondition });
+  latest.current = { focus, change, vars, editCondition };
   const editor = useEditor({
     extensions: getExtensions(single ? 'Add a subject' : 'Write something…', {
       getVariables: () => latest.current.vars,
-    }),
+    }).map((extension) =>
+      extension.name === 'variable'
+        ? VariableNode.configure({
+            label: (key: string) =>
+              key.startsWith('#if ')
+                ? describeRule(key.slice(4).split('}}')[0])
+                : '{{ ' + key + ' }}',
+          })
+        : extension,
+    ),
     content: displayMarkup(value),
     editorProps: {
       attributes: { role: 'textbox', 'aria-label': label, spellcheck: 'true' },
+      handleClickOn: (_, _pos, node, at) => {
+        if (node.type.name !== 'variable' || !node.attrs.key?.startsWith('#if ') || !editor)
+          return false;
+        editor.commands.setNodeSelection(at);
+        latest.current.focus(editor);
+        latest.current.editCondition(node.attrs.key);
+        return true;
+      },
       handleKeyDown: (_, e) =>
         single &&
         e.key === 'Enter' &&
@@ -297,7 +326,7 @@ export function Visual({ b, vars, edit = false }: { b: Block; vars: Variable[]; 
       );
     case 'image':
       return b.src ? (
-        <img alt={b.value} src={b.src} />
+        <img alt={fill(b.value)} src={b.src} />
       ) : edit ? (
         <div className="upload">
           <ImagePlus /> Choose an image
@@ -366,7 +395,7 @@ export function Rendered({
   if (tab === 'Plain text') {
     const text = [
       '{{eventName}}',
-      m.plain ?? autoText(m),
+      m.plain ?? autoText(m, vars),
       '{{schoolName}} · {{campaignName}}',
       'Manage email preferences · Unsubscribe (test links disabled)',
     ].join('\n\n');
@@ -381,7 +410,7 @@ export function Rendered({
       <div className="mail">
         <Header vars={vars} />
         <div className="body">
-          {m.blocks.map((b) => (
+          {visibleBlocks(m, vars).map((b) => (
             <div className={'block ' + b.kind} key={b.id} style={{ textAlign: b.align }}>
               <Visual b={b} vars={vars} />
             </div>

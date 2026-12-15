@@ -1,3 +1,4 @@
+import { ConditionBuilder } from './ConditionBuilder';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -46,6 +47,7 @@ export function SourceCanvas({
   const [html, write] = useState(original);
   const [mode, layout] = useState<Mode>(() => (window.innerWidth < 900 ? 'Code' : 'Split'));
   const [small, resize] = useState(false);
+  const [condition, build] = useState(false);
   const [discard, confirm] = useState(false);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [cursor, move] = useState({ line: 1, column: 1, canUndo: false, canRedo: false });
@@ -139,11 +141,14 @@ export function SourceCanvas({
                 disabled={state !== 'ready'}
                 aria-label="Insert variable"
                 value=""
-                onChange={(e) => editor.current?.insert(e.target.value)}
+                onChange={(e) =>
+                  e.target.value === '#if' ? build(true) : editor.current?.insert(e.target.value)
+                }
               >
                 <option value="" disabled>
                   Insert variable
                 </option>
+                <option value="#if">Insert conditional…</option>
                 {vars.map((v) => (
                   <option key={v.key} value={v.key}>
                     {v.label}
@@ -204,6 +209,13 @@ export function SourceCanvas({
           </div>
         </div>
       </main>
+      {condition && (
+        <ConditionBuilder
+          vars={vars}
+          close={() => build(false)}
+          insert={(key) => editor.current?.insert(key.replaceAll('&', '&amp;'))}
+        />
+      )}
       {discard && (
         <Modal title="Discard HTML changes?" close={() => confirm(false)}>
           <section>

@@ -1965,3 +1965,208 @@ footer {
     display: none;
   }
 }
+.conditions select {
+  background: white;
+  color: inherit;
+  border: 1px solid #ced6e2;
+  border-radius: 7px;
+  padding: 9px;
+  font: inherit;
+  width: 100%;
+  min-width: 0;
+}
+.conditions .branch {
+  border: 1px solid #d9e0eb;
+  border-radius: 10px;
+  padding: 14px;
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+.conditions .branch[data-match='true'] {
+  border-color: #8cabff;
+  background: #f5f8ff;
+}
+.conditions .branch select {
+  width: 120px;
+  font-size: 13px;
+  color: var(--blue);
+}
+.conditions small {
+  color: #536582;
+  overflow-wrap: anywhere;
+}
+.conditions .line {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 8px 0;
+}
+.conditions .line input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.conditions .line > select {
+  flex: 1;
+}
+.conditions .branch .line {
+  margin: 0;
+}
+.conditions .branch .line > select {
+  flex: none;
+}
+.conditionBtn {
+  width: 100%;
+  margin-bottom: 12px;
+  color: var(--blue);
+}
+.tiptap .ee-variable-chip[data-variable-key^='#if '] {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  background: #f1edff;
+  color: #623cac;
+}
+.ruleLabel {
+  font-size: 12px;
+  color: #623cac;
+  background: #f1edff;
+  padding: 3px 8px;
+  margin-bottom: 6px;
+}
+.conditions {
+  gap: 8px;
+}
+.conditions label {
+  display: grid;
+  gap: 8px;
+}
+.tiptap .ee-variable-chip[data-variable-key^='#if '] {
+  cursor: pointer;
+}
+
+.conditions .branch textarea {
+  min-height: 64px;
+  line-height: 1.45;
+  resize: vertical;
+}
+.conditions .branch small {
+  line-height: 1.5;
+}
+.conditions .branch {
+  min-width: 0;
+}
+.conditions .branch .line {
+  min-width: 0;
+}
+.conditions select,
+.conditions textarea {
+  max-width: 100%;
+}
+.conditionBtn {
+  font-weight: 550;
+}
+.linkChoices {
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: white;
+  color: var(--blue);
+  font: inherit;
+}
+.codeMount .cm-conditionToken {
+  background: #ece3ff;
+  color: #6537aa;
+  border-radius: 3px;
+}
+.codeMount .cm-conditionToken span {
+  color: inherit;
+}
+.tokenArea {
+  display: block;
+  position: relative;
+  margin: 16px 0;
+  background: white;
+}
+.tokenArea > span,
+.tokenArea textarea {
+  font: inherit;
+  font-size: 15px;
+  font-weight: 430;
+  line-height: 1.65;
+  padding: 16px;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  letter-spacing: normal;
+}
+.tokenArea textarea {
+  position: relative;
+  margin: 0;
+  background: transparent;
+}
+.tokenArea > span {
+  position: absolute;
+  inset: 1px;
+  pointer-events: none;
+  user-select: none;
+  overflow: hidden;
+  color: transparent;
+}
+.tokenArea mark {
+  color: transparent;
+  background: #e2edff;
+  border-radius: 3px;
+}
+.tokenArea .conditionToken {
+  background: #e9ddff;
+}
+@media (forced-colors: active) {
+  .tokenArea > span {
+    display: none;
+  }
+}
+
+/* Native select arrows ignore padding in Chromium. Reserve a consistent
+   trailing space and restore the platform control in high contrast mode. */
+.conditions select,
+select.linkChoices {
+  appearance: none;
+  padding-inline: 12px 38px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2343546c' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-position: right 12px center;
+  background-size: 16px;
+  background-repeat: no-repeat;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.conditions .branch select {
+  width: 128px;
+}
+.picker > button {
+  padding-inline: 12px;
+}
+.picker > button > svg {
+  flex: none;
+}
+.variableMenu {
+  padding-inline: 12px;
+}
+@media (max-width: 480px) {
+  .conditions > .line {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .conditions > .line > select,
+  .conditions > .line > input {
+    flex: none;
+  }
+}
+@media (forced-colors: active) {
+  .conditions select,
+  select.linkChoices {
+    appearance: auto;
+    background-image: none;
+  }
+}

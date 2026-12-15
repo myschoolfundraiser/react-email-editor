@@ -1,3 +1,4 @@
+import { messageTokens } from './tokenColors';
 import {
   defaultKeymap,
   history,
@@ -33,15 +34,18 @@ const colors = HighlightStyle.define([
   { tag: tags.invalid, color: '#b42332', textDecoration: 'underline wavy' },
 ]);
 
-const variables = new MatchDecorator({
-  regexp: /\{\{\s*\w+\s*\}\}|\{\w+\}/g,
-  decoration: Decoration.mark({ class: 'cm-variableToken' }),
+const variableMark = Decoration.mark({ class: 'cm-variableToken' });
+const conditionMark = Decoration.mark({ class: 'cm-conditionToken' });
+const markers = new MatchDecorator({
+  regexp: new RegExp(messageTokens.source + '|' + /data-when="[^"\r\n]*"/.source, 'g'),
+  decoration: (match) =>
+    match[1] || match[0].startsWith('data-when=') ? conditionMark : variableMark,
 });
 const tokens = ViewPlugin.define(
   (view) => ({
-    decorations: variables.createDeco(view),
+    decorations: markers.createDeco(view),
     update(update: ViewUpdate) {
-      this.decorations = variables.updateDeco(update, this.decorations);
+      this.decorations = markers.updateDeco(update, this.decorations);
     },
   }),
   { decorations: (plugin) => plugin.decorations },
