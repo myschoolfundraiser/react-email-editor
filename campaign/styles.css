@@ -1728,7 +1728,7 @@ footer {
   left: 50%;
   transform: translateX(-50%);
 }
-.sourceModes button {
+.sourceApp header .sourceModes button {
   padding: 4px 13px;
   gap: 6px;
   font-size: 13px;
@@ -1922,7 +1922,7 @@ footer {
     transform: none;
     margin-left: 5px;
   }
-  .sourceModes button {
+  .sourceApp header .sourceModes button {
     padding: 0;
   }
   .sourceModes span,
