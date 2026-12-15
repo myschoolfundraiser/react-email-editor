@@ -1,0 +1,28 @@
+{
+  "name": "@myschoolfundraiser/react-email-editor",
+  "version": "0.3.0",
+  "type": "module",
+  "private": true,
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/types/campaign/index.d.ts",
+      "import": "./dist/editor.js"
+    },
+    "./styles.css": "./dist/style.css"
+  },
+  "scripts": {
+    "build": "tsc -p . && vite build && cp ../LICENSE ./LICENSE"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-dom": ">=18",
+    "lucide-react": ">=0.545.0"
+  },
+  "devDependencies": {
+    "lucide-react": "0.545.0"
+  }
+}

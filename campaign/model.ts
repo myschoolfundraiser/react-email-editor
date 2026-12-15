@@ -1,0 +1,88 @@
+import { generateBlockId } from '../src/utils/id';
+
+import { sanitizeHTML } from '../src/utils/sanitize';
+import type { Variable } from '../src/types';
+
+export const resolve = (s: string, vars: Variable[]) =>
+  s.replace(
+    /\{\{\s*(\w+)\s*\}\}|\{(\w+)\}/g,
+    (match: string, one: string, two: string) =>
+      vars.find((v) => v.key === (one || two))?.sample ?? match,
+  );
+export type Kind = 'heading' | 'text' | 'button' | 'image' | 'divider' | 'spacer' | 'progress';
+export type Block = {
+  id: string;
+  kind: Kind;
+  value: string;
+  href?: string;
+  src?: string;
+  align?: 'left' | 'center' | 'right';
+  color?: string;
+  height?: number;
+};
+export type Message = { subject: string; blocks: Block[]; plain: string | null; sms: string };
+export type Version = { id: number; note: string; date: string; content: Message };
+export type Template = {
+  id: string;
+  name: string;
+  campaign: string;
+  revision: number;
+  draft: Message;
+  versions: Version[];
+  live: number | null;
+  next: number;
+};
+export function block(kind: Kind, value?: string): Block {
+  const defaults = {
+    heading: 'New heading',
+    text: 'Write your message here.',
+    button: 'Donate now',
+    image: '',
+    divider: '',
+    spacer: '',
+    progress: 'Fundraising progress',
+  };
+  return {
+    kind,
+    id: generateBlockId(),
+    value: value ?? defaults[kind],
+    href: kind === 'button' ? '{{donationLink}}' : '',
+    height: 28,
+  };
+}
+export function plain(html: string) {
+  const el = document.createElement('div');
+  el.innerHTML = sanitizeHTML(html);
+  el.querySelectorAll('a').forEach((a) => a.append(' (' + a.getAttribute('href') + ')'));
+  el.querySelectorAll('p,li,br,h1,h2,h3').forEach((p) => p.after('\n'));
+  return (el.textContent || '').trim();
+}
+export const autoText = (m: Message) =>
+  m.blocks
+    .map((b) => {
+      if (b.kind === 'button') return b.value + ' — ' + b.href;
+      if (b.kind === 'progress') return b.value + '\n{{raised}} of {{goal}} ({{progress}})';
+      if (b.kind === 'divider') return '————';
+      return b.kind === 'text' || b.kind === 'heading' ? plain(b.value) : b.value;
+    })
+    .filter(Boolean)
+    .join('\n\n');
+
+export type Contact = { id: string; name: string; role: string; student: string; variables: Variable[] };
+export type Command =
+  | { kind: 'save'; note: string; publish: boolean }
+  | { kind: 'publish' | 'delete'; version: number };
+export interface EditorProps {
+  template: Template;
+  contacts: [Contact, ...Contact[]];
+  host: { email?: string; phone?: string };
+  canPublish: boolean;
+  phoneControl?: import('react').ReactNode;
+  saving: string;
+  error?: string;
+  usages: string[];
+  onExit(): void;
+  onChange(data: Pick<Template, 'draft' | 'name'>): void;
+  onCommit(command: Command): Promise<boolean>;
+  onTest(channel: 'Email' | 'Plain text' | 'SMS', contact: string): Promise<boolean>;
+}
