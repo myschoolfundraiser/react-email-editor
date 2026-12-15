@@ -20,6 +20,10 @@ Keep styles, images, layout and chrome in validated block fields and rendering
 code. The separate MJML editor does not participate in this flow.
 
 Use the Variables panel to insert a conditional or select Show when on a block.
+Use Then and Otherwise to write each message. Preview as switches the sample
+inside the builder without changing the editor’s recipient. The checkmark
+identifies the matching branch. Pick Variable to insert at the current caret.
+
 Inline conditions occupy one text node. For example,
 `{{#if recipientRole eq Parent}}Log minutes{{else}}View progress{{/if}}`.
 Branches support text and variable tokens. A block's optional when field uses

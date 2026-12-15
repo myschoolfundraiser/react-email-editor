@@ -211,7 +211,8 @@ export function SourceCanvas({
       </main>
       {condition && (
         <ConditionBuilder
-          vars={vars}
+          people={people}
+          contact={contact}
           close={() => build(false)}
           insert={(key) => editor.current?.insert(key.replaceAll('&', '&amp;'))}
         />

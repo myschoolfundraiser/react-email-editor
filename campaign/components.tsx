@@ -83,11 +83,13 @@ export function Modal({
   title,
   close,
   children,
+  icon,
   wide = false,
 }: {
   title: string;
   close: () => void;
   children: ReactNode;
+  icon?: ReactNode;
   wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -119,7 +121,10 @@ export function Modal({
       }}
     >
       <div className="modtitle">
-        <h2>{title}</h2>
+        <h2>
+          {icon}
+          {title}
+        </h2>
         <button title="Close" onClick={close}>
           <X />
         </button>

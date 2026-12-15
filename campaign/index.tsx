@@ -1405,13 +1405,20 @@ export function CampaignEditor(props: EditorProps) {
         <ConditionBuilder
           block
           initial={selected.when}
-          vars={vars}
+          people={people}
+          contact={contact}
           close={close}
           insert={(when) => patch(selected, { when: when || undefined })}
         />
       )}
       {modal === 'condition' && (
-        <ConditionBuilder initial={rule} vars={vars} close={close} insert={insert} />
+        <ConditionBuilder
+          initial={rule}
+          people={people}
+          contact={contact}
+          close={close}
+          insert={insert}
+        />
       )}
       {modal === 'link' && (
         <Modal title="Edit link" close={close}>

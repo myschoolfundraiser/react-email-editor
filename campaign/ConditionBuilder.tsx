@@ -1,4 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { Braces, Check, CornerDownRight, Eye, EyeOff, Split } from 'lucide-react';
+import { groupVariables } from '../src/utils/variables';
+import { TokenArea } from './TokenArea';
+import type { EditorProps } from './model';
 import type { Variable } from '../src/types';
 import {
   blockRule,
@@ -9,10 +13,82 @@ import {
   validCondition,
   type Operator,
 } from './conditions';
-import { Modal } from './components';
+import { Modal, Person } from './components';
+
+function Fields({ vars }: { vars: Variable[] }) {
+  return Array.from(groupVariables(vars), ([name, fields]) => (
+    <optgroup label={name} key={name}>
+      {fields.map((v) => (
+        <option key={v.key} value={v.key}>
+          {v.label}
+        </option>
+      ))}
+    </optgroup>
+  ));
+}
+
+function Branch({
+  label,
+  text,
+  set,
+  vars,
+  active,
+  fallback = false,
+}: {
+  label: string;
+  text: string;
+  set(value: string): void;
+  vars: Variable[];
+  active: boolean;
+  fallback?: boolean;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  function addVariable(key: string) {
+    const area = ref.current!;
+    const token = '{{' + key + '}}';
+    const cursor = area.selectionStart + token.length;
+    set(text.slice(0, area.selectionStart) + token + text.slice(area.selectionEnd));
+    requestAnimationFrame(() => {
+      area.focus();
+      area.setSelectionRange(cursor, cursor);
+    });
+  }
+  return (
+    <div className="branch" data-match={active}>
+      <div className="branchHeading">
+        {active ? <Check aria-label="Shown in preview" /> : <CornerDownRight />}
+        <strong>{label}</strong>
+        <label className="addField">
+          <Braces /> Variable
+          <select
+            aria-label={label + ' variable'}
+            value=""
+            onChange={(e) => addVariable(e.target.value)}
+          >
+            <option disabled value="">
+              Insert variable
+            </option>
+            <Fields vars={vars} />
+          </select>
+        </label>
+      </div>
+      <TokenArea
+        ref={ref}
+        rows={3}
+        aria-label={label}
+        value={text}
+        placeholder={
+          fallback ? 'Leave blank to show nothing' : 'Write a message for matching recipients'
+        }
+        onChange={(e) => set(e.target.value.replace(/[\r\n]+/g, ' '))}
+      />
+    </div>
+  );
+}
 
 export function ConditionBuilder({
-  vars,
+  people,
+  contact,
   close,
   insert,
   block,
@@ -20,10 +96,13 @@ export function ConditionBuilder({
 }: {
   block?: boolean;
   initial?: string;
-  vars: Variable[];
+  people: EditorProps['contacts'];
+  contact: number;
   close(): void;
   insert(key: string): void;
 }) {
+  const [preview, setPreview] = useState(contact);
+  const vars = people[preview].variables;
   const previous = block && initial ? blockRule(initial) : undefined;
   const inline =
     !block && initial ? new RegExp(condition.source).exec('{{' + initial + '}}') : null;
@@ -47,84 +126,44 @@ export function ConditionBuilder({
   const lookup = (k: string) => vars.find((v) => v.key === k)?.sample;
   const sample = lookup(key) ?? '';
   const showYes = matches(sample, op, value);
+  const validRule = !!key && validCondition(op, needsValue ? value : '');
   const invalid =
-    !key ||
-    !validCondition(op, needsValue ? value : '') ||
+    !validRule ||
     (!block && !yes.trim() && !no.trim()) ||
     [yes, no].some((s) =>
       /[{}<>]/.test(
-        s.replace(/\{\{(\w+)\}\}/g, (t, k) => (vars.some((v) => v.key === k) ? '' : t)),
+        s.replace(/\{\{\s*(\w+)\s*\}\}/g, (t, k) => (vars.some((v) => v.key === k) ? '' : t)),
       ),
     );
-  function branch(label: string, text: string, set: (s: string) => void, shown: boolean) {
-    const preview = mergeText(text, (k) => {
-      const field = vars.find((v) => v.key === k);
-      if (!field) return undefined;
-      return shown ? field.sample ?? '' : field.sample || '[' + field.label + ']';
-    });
-    return (
-      <div className="branch" data-match={shown}>
-        <div className="line">
-          <strong>{label}</strong>
-          <span className="spacer" />
-          <select
-            aria-label={label + ' variable'}
-            value=""
-            onChange={(e) => set(text + '{{' + e.target.value + '}}')}
-          >
-            <option disabled value="">
-              + Variable
-            </option>
-            {vars.map((v) => (
-              <option key={v.key} value={v.key}>
-                {v.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <textarea
-          rows={2}
-          aria-label={label}
-          value={text}
-          placeholder={shown ? 'Write your message' : 'Optional message'}
-          onChange={(e) => set(e.target.value.replace(/[\r\n]+/g, ' '))}
-        />
-        <small>
-          {shown ? 'Selected preview' : 'Other branch'} · {preview || 'No text'}
-        </small>
-      </div>
-    );
-  }
+  const message = mergeText(showYes ? yes : no, (key) => lookup(key) ?? '');
+  const visible = showYes !== inverted;
   return (
     <Modal
       title={block ? 'Block visibility' : initial ? 'Edit conditional' : 'Insert conditional'}
+      icon={<Split />}
       close={close}
     >
       <section className="conditions">
-        <label>
-          {block ? 'Show this block when' : 'Show this text when'}
+        <div className="predicate">
+          <strong>If</strong>
           <select
+            aria-label="Condition field"
             value={key}
             onChange={(e) => {
-              choose(e.target.value);
-              setValue('');
-              compare('present');
+              const field = e.target.value;
+              choose(field);
+              setValue(field === 'recipientRole' ? 'Parent' : '');
+              compare(field === 'recipientRole' ? 'eq' : 'present');
             }}
           >
-            {vars.map((v) => (
-              <option key={v.key} value={v.key}>
-                {v.label}
-              </option>
-            ))}
+            <Fields vars={vars} />
           </select>
-        </label>
-        <div className="line">
           <select
             aria-label="Comparison"
             value={op}
             onChange={(e) => {
               compare(e.target.value as Operator);
-              if (key === 'recipientRole') setValue('Parent');
+              if (key === 'recipientRole' && !value) setValue('Parent');
             }}
           >
             {Object.entries(operators)
@@ -160,40 +199,73 @@ export function ConditionBuilder({
               />
             ))}
         </div>
-        <small>Current value · {sample || 'Empty'}</small>
         {block ? (
-          <>
-            <label>
-              Show for
-              <select
-                value={inverted ? 'no' : 'yes'}
-                onChange={(e) => invert(e.target.value === 'no')}
-              >
-                <option value="yes">If yes · condition matches</option>
-                <option value="no">Otherwise · condition does not match</option>
-              </select>
-            </label>
-            <div className="branch" data-match={showYes !== inverted}>
-              <strong>
-                {showYes !== inverted ? 'Visible in this preview' : 'Hidden in this preview'}
-              </strong>
-              <small>
-                The editor always shows every block. Choose Otherwise on a second block for an
-                alternate version.
-              </small>
-            </div>
-          </>
+          <label className="blockChoice">
+            Show this block
+            <select
+              aria-label="Show for"
+              value={inverted ? 'no' : 'yes'}
+              onChange={(e) => invert(e.target.value === 'no')}
+            >
+              <option value="yes">When the condition matches</option>
+              <option value="no">When the condition does not match</option>
+            </select>
+          </label>
         ) : (
-          <>
-            {branch('If yes', yes, setYes, showYes)}
-            {branch('Otherwise', no, setNo, !showYes)}
-          </>
+          <div className="branches">
+            <Branch
+              label="Then"
+              text={yes}
+              set={setYes}
+              vars={vars}
+              active={validRule && showYes}
+            />
+            <Branch
+              label="Otherwise"
+              text={no}
+              set={setNo}
+              vars={vars}
+              active={validRule && !showYes}
+              fallback
+            />
+          </div>
         )}
-        {invalid && (yes || no) && (
-          <small role="alert">
-            Check the comparison and use plain text or the variable picker.
-          </small>
-        )}
+        <div className="rulePreview">
+          <div className="previewHeading">
+            <strong>
+              <Eye /> Preview as
+            </strong>
+            <Person people={people} i={preview} set={setPreview} />
+            {key !== 'recipientRole' && (
+              <small>
+                {vars.find((v) => v.key === key)?.label} · {sample || 'Empty'}
+              </small>
+            )}
+          </div>
+          <div role="status">
+            {!validRule ? (
+              <span>
+                Enter {['eq', 'neq'].includes(op) ? 'a value' : 'a number'} to complete the
+                condition.
+              </span>
+            ) : block ? (
+              <>
+                {visible ? <Eye /> : <EyeOff />} This block is {visible ? 'visible' : 'hidden'} for{' '}
+                {people[preview].name}.
+              </>
+            ) : invalid && (yes || no) ? (
+              <span>Use plain text and insert fields with the Variable menu.</span>
+            ) : message.trim() ? (
+              message
+            ) : (
+              <span>
+                {yes || no
+                  ? 'No text will appear here for this recipient.'
+                  : 'Your personalized message will appear here.'}
+              </span>
+            )}
+          </div>
+        </div>
       </section>
       <footer>
         {block && initial && (
