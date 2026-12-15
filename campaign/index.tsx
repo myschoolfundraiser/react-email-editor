@@ -64,11 +64,10 @@ import {
   kinds,
   type Channel,
 } from './components';
-import { SourceDialog } from './SourceDialog';
+import { SourceCanvas } from './SourceCanvas';
 import './styles.css';
 
 type Dialog =
-  | 'source'
   | 'leave'
   | 'rename'
   | 'preview'
@@ -127,6 +126,7 @@ export function CampaignEditor(props: EditorProps) {
   const [active, select] = useState(''),
     [contact, setContact] = useState(0),
     [query, search] = useState('');
+  const [sourceOpen, editSource] = useState(false);
   const [modal, dialog] = useState<Dialog>(null),
     [menu, expand] = useState(false),
     [note, writeNote] = useState(''),
@@ -162,7 +162,7 @@ export function CampaignEditor(props: EditorProps) {
   }
   useEffect(() => {
     const handle = (e: KeyboardEvent) => {
-      if (modal || busy) return;
+      if (modal || sourceOpen || busy) return;
       if (e.key === 'Escape') {
         show(false);
         expand(false);
@@ -361,6 +361,26 @@ export function CampaignEditor(props: EditorProps) {
       <span>Versions</span>
     </button>
   );
+  if (sourceOpen && props.source) {
+    return (
+      <div className="msf-editor">
+        <SourceCanvas
+          source={props.source}
+          name={t.name}
+          draft={m}
+          people={people}
+          contact={contact}
+          setContact={setContact}
+          close={() => editSource(false)}
+          apply={(blocks) => {
+            change({ blocks });
+            clear();
+            editSource(false);
+          }}
+        />
+      </div>
+    );
+  }
   return (
     <div className="msf-editor">
       <a className="skip" href="#main">
@@ -449,7 +469,7 @@ export function CampaignEditor(props: EditorProps) {
                   className="sourceMode"
                   title="Edit HTML"
                   aria-label="Edit HTML"
-                  onClick={() => dialog('source')}
+                  onClick={() => editSource(true)}
                 >
                   <CodeXml />
                   <span>HTML</span>
@@ -971,19 +991,6 @@ export function CampaignEditor(props: EditorProps) {
           </aside>
         </main>
       </div>
-      {modal === 'source' && props.source && (
-        <SourceDialog
-          source={props.source}
-          draft={m}
-          vars={vars}
-          close={close}
-          apply={(blocks) => {
-            change({ blocks });
-            clear();
-            close();
-          }}
-        />
-      )}
       {modal === 'leave' && (
         <Modal title="Leave this working draft?" close={close}>
           <section>
