@@ -14,6 +14,9 @@ import {
   Minus,
   UnfoldVertical,
   ChartNoAxesColumnIncreasing,
+  Heart,
+  ListChecks,
+  Share2,
   Mail,
   FileText,
   MessageSquare,
@@ -33,6 +36,9 @@ export const kinds: Record<Kind, [string, typeof Type]> = {
   divider: ['Divider', Minus],
   spacer: ['Spacer', UnfoldVertical],
   progress: ['Fundraising progress', ChartNoAxesColumnIncreasing],
+  thanks: ['Sponsor thank-you', Heart],
+  checklist: ['Family checklist', ListChecks],
+  share: ['Share the fundraiser', Share2],
 };
 export const channels = { Email: Mail, 'Plain text': FileText, SMS: MessageSquare };
 export type Channel = keyof typeof channels;
@@ -125,7 +131,9 @@ export function Person({
     [q, query] = useState('');
   const results = people
     .map((p, id) => ({ ...p, id }))
-    .filter((p) => (p.name + ' ' + p.role + ' ' + p.student).toLowerCase().includes(q.toLowerCase()));
+    .filter((p) =>
+      (p.name + ' ' + p.role + ' ' + p.student).toLowerCase().includes(q.toLowerCase()),
+    );
   return (
     <div
       className="picker"
@@ -211,7 +219,9 @@ export function Rich({
     editorProps: {
       attributes: { role: 'textbox', 'aria-label': label, spellcheck: 'true' },
       handleKeyDown: (_, e) =>
-        single && e.key === 'Enter' && !document.querySelector('[class*="ee-variable-suggestion-list"]'),
+        single &&
+        e.key === 'Enter' &&
+        !document.querySelector('[class*="ee-variable-suggestion-list"]'),
       handlePaste: (_, e) => {
         const txt = e.clipboardData?.getData('text/plain');
         if (txt) {
@@ -293,6 +303,27 @@ export function Visual({ b, vars, edit = false }: { b: Block; vars: Variable[]; 
           <ImagePlus /> Choose an image
         </div>
       ) : null;
+    case 'thanks':
+    case 'checklist':
+    case 'share': {
+      const [title, ...items] = b.value.split('\n');
+      const Icon = kinds[b.kind][1];
+      return (
+        <div className="fundraiserCard">
+          <strong>
+            <Icon />
+            {fill(title)}
+          </strong>
+          {items.map((item, i) => (
+            <div key={i}>
+              {b.kind === 'checklist' && <Check />}
+              {fill(item)}
+            </div>
+          ))}
+          {b.kind === 'share' && <u>{resolve('{{donationLink}}', vars)}</u>}
+        </div>
+      );
+    }
     case 'progress':
       return (
         <div className="progress" title="Uses {{raised}}, {{goal}} and {{progress}}">

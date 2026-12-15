@@ -9,7 +9,17 @@ export const resolve = (s: string, vars: Variable[]) =>
     (match: string, one: string, two: string) =>
       vars.find((v) => v.key === (one || two))?.sample ?? match,
   );
-export type Kind = 'heading' | 'text' | 'button' | 'image' | 'divider' | 'spacer' | 'progress';
+export type Kind =
+  | 'heading'
+  | 'text'
+  | 'button'
+  | 'image'
+  | 'divider'
+  | 'spacer'
+  | 'progress'
+  | 'thanks'
+  | 'checklist'
+  | 'share';
 export type Block = {
   id: string;
   kind: Kind;
@@ -41,6 +51,12 @@ export function block(kind: Kind, value?: string): Block {
     divider: '',
     spacer: '',
     progress: 'Fundraising progress',
+    thanks:
+      'Thank you, {{firstName}}!\nYour support means so much to {{studentName}} and everyone at {{schoolName}}.',
+    checklist:
+      'Your family checklist\nSet a goal with {{studentName}}\nLog your first activity\nInvite a friend or family member to sponsor',
+    share:
+      'Help spread the word\nShare this link with friends and family to support {{schoolName}}.',
   };
   return {
     kind,
@@ -62,13 +78,21 @@ export const autoText = (m: Message) =>
     .map((b) => {
       if (b.kind === 'button') return b.value + ' — ' + b.href;
       if (b.kind === 'progress') return b.value + '\n{{raised}} of {{goal}} ({{progress}})';
+      if (b.kind === 'share') return b.value + '\n{{donationLink}}';
+      if (b.kind === 'checklist') return b.value.replaceAll('\n', '\n• ');
       if (b.kind === 'divider') return '————';
       return b.kind === 'text' || b.kind === 'heading' ? plain(b.value) : b.value;
     })
     .filter(Boolean)
     .join('\n\n');
 
-export type Contact = { id: string; name: string; role: string; student: string; variables: Variable[] };
+export type Contact = {
+  id: string;
+  name: string;
+  role: string;
+  student: string;
+  variables: Variable[];
+};
 export type Command =
   | { kind: 'save'; note: string; publish: boolean }
   | { kind: 'publish' | 'delete'; version: number };
@@ -81,6 +105,8 @@ export interface EditorProps {
   saving: string;
   error?: string;
   usages: string[];
+  source?: { encode(blocks: Block[]): string; parse(html: string): Block[] | undefined };
+  onRecover?: () => Promise<boolean>;
   onExit(): void;
   onChange(data: Pick<Template, 'draft' | 'name'>): void;
   onCommit(command: Command): Promise<boolean>;

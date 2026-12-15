@@ -3,6 +3,7 @@ export type { EditorProps, Template, Contact, Message, Block, Command } from './
 export { block, autoText, plain } from './model';
 import type { Editor } from '@tiptap/react';
 import {
+  CodeXml,
   ArrowLeft,
   ArrowUp,
   ArrowDown,
@@ -63,9 +64,12 @@ import {
   kinds,
   type Channel,
 } from './components';
+import { SourceDialog } from './SourceDialog';
 import './styles.css';
 
 type Dialog =
+  | 'source'
+  | 'leave'
   | 'rename'
   | 'preview'
   | 'test'
@@ -79,9 +83,34 @@ type Dialog =
   | 'reset'
   | null;
 export function CampaignEditor(props: EditorProps) {
-  const { template: t, contacts: people, host, canPublish, error } = props;
-  const m = t.draft;
+  const { template: t, contacts: people, host, canPublish } = props;
   const [busy, setBusy] = useState(false);
+  const error = props.error && (
+    <>
+      {props.error}
+      {props.onRecover && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() =>
+            void submit(props.onRecover!, () => {
+              clear();
+              back([]);
+              forward([]);
+              view(0);
+              dialog('history');
+              message('Your edits were saved as a separate version.');
+            })
+          }
+        >
+          Save this version
+        </button>
+      )}
+    </>
+  );
+  const m = t.draft;
+  const [exitAfterSave, setExitAfterSave] = useState(false);
+
   async function submit(run: () => Promise<boolean>, done: () => void) {
     if (busy) return;
     setBusy(true);
@@ -110,6 +139,7 @@ export function CampaignEditor(props: EditorProps) {
   const [past, back] = useState<Message[]>([]),
     [future, forward] = useState<Message[]>([]);
   const [drop, highlight] = useState<number | null>(null);
+  const cardRange = useRef<{ id: string; start: number; end: number } | null>(null);
   const editing = useRef<Editor | null>(null),
     area = useRef<HTMLTextAreaElement>(null),
     canvas = useRef<HTMLDivElement>(null);
@@ -122,6 +152,7 @@ export function CampaignEditor(props: EditorProps) {
   const matches = t.versions.filter((r) => JSON.stringify(r.content) === JSON.stringify(m));
   const current = matches.find((r) => r.id === t.live) ?? matches[0];
   const status = current ? (current.id === t.live ? 'Live' : 'Version ' + current.id) : 'Draft';
+  const saveState = props.saving === 'Saved' && !current ? 'Draft autosaved' : props.saving;
   const text = tab === 'SMS' ? m.sms : (m.plain ?? autoText(m));
   const showingVariables = panel === 'vars' || tab !== 'Email';
   function message(msg: string) {
@@ -242,6 +273,21 @@ export function CampaignEditor(props: EditorProps) {
       group.current.key = '';
       editing.current.chain().focus().insertVariable(k).run();
       group.current.key = '';
+    } else if (selected && ['thanks', 'checklist', 'share'].includes(selected.kind)) {
+      const range = cardRange.current;
+      const { start, end } =
+        range?.id === selected.id
+          ? range
+          : { start: selected.value.length, end: selected.value.length };
+      const token = '{{' + k + '}}';
+      patch(selected, {
+        value: selected.value.slice(0, start) + token + selected.value.slice(end),
+      });
+      cardRange.current = {
+        id: selected.id,
+        start: start + token.length,
+        end: start + token.length,
+      };
     } else if (selected && ['progress', 'button'].includes(selected.kind))
       patch(selected, { value: selected.value + ' {{' + k + '}}' });
     else {
@@ -252,6 +298,7 @@ export function CampaignEditor(props: EditorProps) {
     show(false);
   }
   function save(live: boolean) {
+    setExitAfterSave(modal === 'leave');
     writeNote('');
     setPublish(live);
     expand(false);
@@ -262,6 +309,7 @@ export function CampaignEditor(props: EditorProps) {
       () => props.onCommit({ kind: 'save', note: note.trim(), publish }),
       () => {
         close();
+        if (exitAfterSave) return props.onExit();
         message('Version ' + t.next + (publish ? ' is live.' : ' saved.'));
       },
     );
@@ -280,7 +328,7 @@ export function CampaignEditor(props: EditorProps) {
   }
   function history() {
     expand(false);
-    view(current?.id ?? t.versions[0]?.id ?? 0);
+    view(current?.id ?? 0);
     dialog('history');
   }
   function close() {
@@ -325,7 +373,14 @@ export function CampaignEditor(props: EditorProps) {
         }}
       >
         <header>
-          <button className="back" title="All templates" onClick={props.onExit}>
+          <button
+            className="back"
+            title="All templates"
+            onClick={() => {
+              if (props.onRecover || (!current && (past.length || future.length))) dialog('leave');
+              else props.onExit();
+            }}
+          >
             <ArrowLeft />
             <span>Templates</span>
           </button>
@@ -380,13 +435,26 @@ export function CampaignEditor(props: EditorProps) {
         <main id="main" className="workspace">
           <div className="toolbar">
             {formats(tab, changeTab)}
-            <div className="deviceSlot">{tab !== 'SMS' && <Devices small={small} set={resize} />}</div>
+            <div className="deviceSlot">
+              {tab !== 'SMS' && <Devices small={small} set={resize} />}
+            </div>
             <div className="tools">
               <span className="stored" role="status">
                 <CloudCheck />
-                {props.saving}
+                {saveState}
               </span>
               <i />
+              {tab === 'Email' && props.source && (
+                <button
+                  className="sourceMode"
+                  title="Edit HTML"
+                  aria-label="Edit HTML"
+                  onClick={() => dialog('source')}
+                >
+                  <CodeXml />
+                  <span>HTML</span>
+                </button>
+              )}
               <button title="Undo" disabled={!past.length} onClick={() => undo()}>
                 <Undo2 />
               </button>
@@ -533,7 +601,10 @@ export function CampaignEditor(props: EditorProps) {
                         inspect('vars');
                       }}
                       onChange={(e) =>
-                        change(tab === 'SMS' ? { sms: e.target.value } : { plain: e.target.value }, tab)
+                        change(
+                          tab === 'SMS' ? { sms: e.target.value } : { plain: e.target.value },
+                          tab,
+                        )
                       }
                     />
                     <div className="line">
@@ -631,7 +702,10 @@ export function CampaignEditor(props: EditorProps) {
                     <>
                       <label>Formatting</label>
                       <div className="format" onMouseDown={(e) => e.preventDefault()}>
-                        <button title="Bold" onClick={() => ctrl?.chain().focus().toggleBold().run()}>
+                        <button
+                          title="Bold"
+                          onClick={() => ctrl?.chain().focus().toggleBold().run()}
+                        >
                           <Bold />
                         </button>
                         <button
@@ -712,6 +786,26 @@ export function CampaignEditor(props: EditorProps) {
                       </label>
                     </>
                   )}
+                  {['thanks', 'checklist', 'share'].includes(selected.kind) && (
+                    <>
+                      <label>
+                        Card text
+                        <textarea
+                          rows={6}
+                          onSelect={(e) => {
+                            const { selectionStart: start, selectionEnd: end } = e.currentTarget;
+                            cardRange.current = { id: selected.id, start, end };
+                          }}
+                          value={selected.value}
+                          onChange={(e) => patch(selected, { value: e.target.value }, selected.id)}
+                        />
+                      </label>
+                      <p>Use the first line for the title. Start each item on a new line.</p>
+                      <button className="outline" onClick={selectVars}>
+                        <Braces /> Insert variable
+                      </button>
+                    </>
+                  )}
                   {selected.kind === 'spacer' && (
                     <label>
                       Height · {selected.height} px
@@ -720,15 +814,17 @@ export function CampaignEditor(props: EditorProps) {
                         min={4}
                         max={120}
                         value={selected.height}
-                        onChange={(e) => patch(selected, { height: Number(e.target.value) }, 'height')}
+                        onChange={(e) =>
+                          patch(selected, { height: Number(e.target.value) }, 'height')
+                        }
                       />
                     </label>
                   )}
                   {selected.kind === 'progress' && (
                     <>
                       <p>
-                        Amounts use the selected family’s raised total and goal. The sample updates when
-                        you change the contact.
+                        Amounts use the selected family’s raised total and goal. The sample updates
+                        when you change the contact.
                       </p>
                       {chooser}
                     </>
@@ -760,7 +856,11 @@ export function CampaignEditor(props: EditorProps) {
                   <hr />
                   <label>Block actions</label>
                   <div className="format">
-                    <button title="Move up" disabled={index <= 0} onClick={() => move(index, index - 1)}>
+                    <button
+                      title="Move up"
+                      disabled={index <= 0}
+                      onClick={() => move(index, index - 1)}
+                    >
                       <ArrowUp />
                     </button>
                     <button
@@ -770,7 +870,10 @@ export function CampaignEditor(props: EditorProps) {
                     >
                       <ArrowDown />
                     </button>
-                    <button title="Duplicate" onClick={() => add(selected.kind, index + 1, selected)}>
+                    <button
+                      title="Duplicate"
+                      onClick={() => add(selected.kind, index + 1, selected)}
+                    >
                       <Copy />
                     </button>
                     <button
@@ -802,18 +905,19 @@ export function CampaignEditor(props: EditorProps) {
                     <div className="grid">
                       {blockTypes.map((kind) => {
                         const [label, Icon] = kinds[kind];
+                        const special = ['progress', 'thanks', 'checklist', 'share'].includes(kind);
                         return (
                           <button
                             key={kind}
                             draggable
                             onDragStart={(e) => drag(e, kind)}
                             onDragEnd={() => highlight(null)}
-                            className={kind === 'progress' ? 'special' : ''}
+                            className={special ? 'special ' + kind : ''}
                             onClick={() => add(kind)}
                           >
                             <Icon />
                             {label}
-                            {kind === 'progress' && <GripVertical />}
+                            {special && <GripVertical />}
                           </button>
                         );
                       })}
@@ -867,6 +971,52 @@ export function CampaignEditor(props: EditorProps) {
           </aside>
         </main>
       </div>
+      {modal === 'source' && props.source && (
+        <SourceDialog
+          source={props.source}
+          draft={m}
+          vars={vars}
+          close={close}
+          apply={(blocks) => {
+            change({ blocks });
+            clear();
+            close();
+          }}
+        />
+      )}
+      {modal === 'leave' && (
+        <Modal title="Leave this working draft?" close={close}>
+          <section>
+            <p>
+              {props.onRecover
+                ? 'Leaving now will discard the changes in this tab.'
+                : 'Leaving clears your undo history. Keep the draft in Version history or save a separate version before leaving.'}
+            </p>
+            {error && (
+              <div className="modal-error" role="alert">
+                {error}
+              </div>
+            )}
+          </section>
+          <footer>
+            <button onClick={close}>Keep editing</button>
+            {props.onRecover ? (
+              <button disabled={busy} onClick={props.onExit}>
+                Discard and exit
+              </button>
+            ) : (
+              <>
+                <button className="outline" disabled={busy} onClick={props.onExit}>
+                  Keep draft &amp; exit
+                </button>
+                <button className="primary" disabled={busy} onClick={() => save(false)}>
+                  Save version &amp; exit
+                </button>
+              </>
+            )}
+          </footer>
+        </Modal>
+      )}
       {modal === 'rename' && (
         <Modal title="Template details" close={close}>
           <form
@@ -944,7 +1094,11 @@ export function CampaignEditor(props: EditorProps) {
           <footer>
             <button onClick={close}>Cancel</button>
             <button className="primary" disabled={busy} onClick={saveVersion}>
-              {publish ? 'Save & make live' : 'Save version'}
+              {publish
+                ? 'Save & make live'
+                : exitAfterSave
+                  ? 'Save version & exit'
+                  : 'Save version'}
             </button>
           </footer>
         </Modal>
@@ -991,7 +1145,8 @@ export function CampaignEditor(props: EditorProps) {
                 <div>
                   <small>Only to you · Host</small>
                   <b>
-                    {(test === 'SMS' ? host.phone : host.email) || 'No verified destination available'}
+                    {(test === 'SMS' ? host.phone : host.email) ||
+                      'No verified destination available'}
                   </b>
                 </div>
               </div>
@@ -1068,6 +1223,13 @@ export function CampaignEditor(props: EditorProps) {
         <Modal title="Version history" wide close={close}>
           <div className="historyBody">
             <div className="versions">
+              <button aria-pressed={version === 0} onClick={() => view(0)}>
+                <div className="line">Working draft</div>
+                <span>
+                  {current ? 'Matches version ' + current.id : 'No matching saved version'}
+                </span>
+                <small>{saveState}</small>
+              </button>
               {t.versions.map((r) => (
                 <button key={r.id} aria-pressed={version === r.id} onClick={() => view(r.id)}>
                   <div className="line">
@@ -1078,17 +1240,14 @@ export function CampaignEditor(props: EditorProps) {
                   <small>{r.date}</small>
                 </button>
               ))}
-              {!v && <p>Save a version to keep a snapshot of all three formats.</p>}
             </div>
-            {v && (
-              <div className="review">
-                <div className="previewTools">{formats(tab, changeTab)}</div>
-                <div className="preview">
-                  {tab !== 'SMS' && subject(v.content)}
-                  <Rendered m={v.content} vars={vars} tab={tab} small={false} />
-                </div>
+            <div className="review">
+              <div className="previewTools">{formats(tab, changeTab)}</div>
+              <div className="preview">
+                {tab !== 'SMS' && subject(v?.content ?? m)}
+                <Rendered m={v?.content ?? m} vars={vars} tab={tab} small={false} />
               </div>
-            )}
+            </div>
           </div>
           {error && (
             <p className="modal-error" role="alert">
@@ -1102,7 +1261,9 @@ export function CampaignEditor(props: EditorProps) {
                   className="danger"
                   disabled={busy || !canPublish || v.id === t.live}
                   title={
-                    v.id === t.live ? 'Choose another live version before deleting' : 'Delete version'
+                    v.id === t.live
+                      ? 'Choose another live version before deleting'
+                      : 'Delete version'
                   }
                   onClick={() => dialog('delete')}
                 >
@@ -1132,7 +1293,9 @@ export function CampaignEditor(props: EditorProps) {
       {v && (modal === 'delete' || modal === 'publish' || modal === 'restore') && (
         <Modal
           title={
-            { delete: 'Delete version ', publish: 'Make version ', restore: 'Edit version ' }[modal] +
+            { delete: 'Delete version ', publish: 'Make version ', restore: 'Edit version ' }[
+              modal
+            ] +
             v.id +
             { delete: '?', publish: ' live?', restore: ' as a draft?' }[modal]
           }
@@ -1211,7 +1374,9 @@ export function CampaignEditor(props: EditorProps) {
               Remove link
             </button>
             <button
-              disabled={/[\s<>"]/.test(link) || !/^(https:\/\/|mailto:|\{\{donationLink\}\})/.test(link)}
+              disabled={
+                /[\s<>"]/.test(link) || !/^(https:\/\/|mailto:|\{\{donationLink\}\})/.test(link)
+              }
               className="primary"
               onClick={() => {
                 ctrl?.chain().focus().extendMarkRange('link').setLink({ href: link }).run();
@@ -1226,8 +1391,8 @@ export function CampaignEditor(props: EditorProps) {
       {modal === 'reset' && (
         <Modal title="Sync with email?" close={close}>
           <section>
-            This replaces your custom plain text with the current email content. Future email edits will
-            update it automatically.
+            This replaces your custom plain text with the current email content. Future email edits
+            will update it automatically.
           </section>
           {error && (
             <p className="modal-error" role="alert">
