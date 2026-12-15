@@ -247,6 +247,8 @@ export interface EmailTemplate {
 // ---- Variables ----
 
 export interface Variable {
+  conditionType?: 'text' | 'number' | 'date' | 'enum';
+  choices?: readonly string[];
   key: string;
   icon?: string;
   sample?: string;

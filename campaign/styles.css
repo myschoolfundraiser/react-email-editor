@@ -2367,3 +2367,69 @@ select.linkChoices {
     background-image: none;
   }
 }
+.predicate:has(.ruleChoices),
+.predicate:has(.ruleBounds) {
+  flex-wrap: wrap;
+}
+.ruleBounds,
+.ruleChoices {
+  flex: 0 0 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.ruleBounds span {
+  color: var(--muted);
+}
+.ruleBounds input {
+  min-width: 0;
+}
+.ruleChoices {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ruleChoices label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid #cfd7e4;
+  border-radius: 8px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.ruleChoices label:has(:checked) {
+  color: #5834a7;
+  border-color: #ad94eb;
+  background: #f5f1ff;
+}
+.ruleChoices input[type='checkbox'] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--violet);
+  cursor: pointer;
+  margin: 0;
+}
+@media (max-width: 500px) {
+  .predicate input[type='date'],
+  .predicate:has(input[type='date']) select:nth-of-type(2) {
+    flex-basis: 100%;
+  }
+  .ruleBounds:has([type='date']) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .ruleBounds input[type='date'] {
+    flex: auto;
+  }
+  .predicate:has(.ruleChoices) select:nth-of-type(2) {
+    flex-basis: 100%;
+  }
+  .ruleChoices label {
+    padding: 6px 8px;
+  }
+}

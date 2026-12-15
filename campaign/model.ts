@@ -5,7 +5,11 @@ import type { Variable } from '../src/types';
 
 import { mergeText, visible } from './conditions';
 export const resolve = (s: string, vars: Variable[]) =>
-  mergeText(s, (key) => vars.find((v) => v.key === key)?.sample);
+  mergeText(
+    s,
+    (key) => vars.find((v) => v.key === key)?.sample,
+    (key) => vars.find((v) => v.key === key),
+  );
 export type Kind =
   | 'heading'
   | 'text'
@@ -73,7 +77,13 @@ export function plain(html: string) {
 }
 export const visibleBlocks = (m: Message, vars?: Variable[]) =>
   vars
-    ? m.blocks.filter((b) => visible(b.when, (k) => vars.find((v) => v.key === k)?.sample))
+    ? m.blocks.filter((b) =>
+        visible(
+          b.when,
+          (k) => vars.find((v) => v.key === k)?.sample,
+          (key) => vars.find((v) => v.key === key),
+        ),
+      )
     : m.blocks;
 export const autoText = (m: Message, vars?: Variable[]) =>
   visibleBlocks(m, vars)
