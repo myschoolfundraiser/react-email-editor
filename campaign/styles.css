@@ -1836,9 +1836,18 @@ footer {
 }
 .codeMount .cm-editor.cm-focused {
   outline: none;
-  box-shadow: inset 0 0 0 2px #a6c1ff;
+}
+/* Draw focus above the active line and sticky gutter without moving the text. */
+.codeMount .cm-editor.cm-focused::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 2px solid #a6c1ff;
+  pointer-events: none;
 }
 .codeMount .cm-scroller {
+  isolation: isolate;
   font:
     14px/1.75 'SFMono-Regular',
     Consolas,
