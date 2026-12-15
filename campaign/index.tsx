@@ -123,6 +123,7 @@ export function CampaignEditor(props: EditorProps) {
   const current = matches.find((r) => r.id === t.live) ?? matches[0];
   const status = current ? (current.id === t.live ? 'Live' : 'Version ' + current.id) : 'Draft';
   const text = tab === 'SMS' ? m.sms : (m.plain ?? autoText(m));
+  const showingVariables = panel === 'vars' || tab !== 'Email';
   function message(msg: string) {
     notify(msg);
     clearTimeout(timer.current);
@@ -165,8 +166,13 @@ export function CampaignEditor(props: EditorProps) {
     (redo ? back : forward)((old) => [...old, m]);
     (redo ? forward : back)(arr.slice(0, -1));
     group.current.key = '';
-    update({ draft: arr[arr.length - 1] });
-    clear();
+    const draft = arr[arr.length - 1];
+    update({ draft });
+    if (selected && !draft.blocks.some((b) => b.id === selected.id)) {
+      editing.current = null;
+      select('');
+      if (panel === 'options') inspect('blocks');
+    }
   }
   function clear() {
     editing.current = null;
@@ -231,9 +237,12 @@ export function CampaignEditor(props: EditorProps) {
         el.focus();
         el.setSelectionRange(i + token.length, i + token.length);
       });
-    } else if (editing.current && !editing.current.isDestroyed)
+    } else if (editing.current && !editing.current.isDestroyed) {
+      // Keep the variable separate from typing on either side in undo history.
+      group.current.key = '';
       editing.current.chain().focus().insertVariable(k).run();
-    else if (selected && ['progress', 'button'].includes(selected.kind))
+      group.current.key = '';
+    } else if (selected && ['progress', 'button'].includes(selected.kind))
       patch(selected, { value: selected.value + ' {{' + k + '}}' });
     else {
       message('Place the cursor in the subject or message first.');
@@ -554,18 +563,11 @@ export function CampaignEditor(props: EditorProps) {
           {drawer && <div className="shade" onClick={() => show(false)} />}
           <aside className={drawer ? 'open' : ''}>
             <div className="sideTabs tabs">
-              {tab === 'Email' && (
-                <button
-                  aria-pressed={panel !== 'vars'}
-                  onClick={() => {
-                    clear();
-                  }}
-                >
-                  <Blocks />
-                  Blocks
-                </button>
-              )}
-              <button aria-pressed={panel === 'vars' || tab !== 'Email'} onClick={selectVars}>
+              <button disabled={tab !== 'Email'} aria-pressed={!showingVariables} onClick={clear}>
+                <Blocks />
+                Blocks
+              </button>
+              <button aria-pressed={showingVariables} onClick={selectVars}>
                 <Braces />
                 Variables
               </button>
@@ -574,7 +576,7 @@ export function CampaignEditor(props: EditorProps) {
               </button>
             </div>
             <div className="scroll">
-              {panel === 'vars' || tab !== 'Email' ? (
+              {showingVariables ? (
                 <section>
                   <h3>Insert a variable</h3>
                   <p>Place your cursor in the message, then choose a variable.</p>

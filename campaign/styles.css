@@ -70,7 +70,8 @@ button:hover:not(:disabled) {
 button:active:not(:disabled) {
   background: #e7eaf0;
 }
-button:disabled {
+button:disabled,
+.tabs button:disabled {
   color: #a3acbb;
   cursor: default;
 }
@@ -797,7 +798,6 @@ select,
 .search {
   border: 1px solid #d7dce4;
   border-radius: 8px;
-  display: block;
   width: 100%;
   min-width: 0;
   font-weight: 430;
@@ -808,6 +808,7 @@ select,
 input,
 textarea,
 select {
+  display: block;
   margin-top: 6px;
 }
 input[type='color'] {
