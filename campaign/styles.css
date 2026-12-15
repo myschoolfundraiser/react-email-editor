@@ -1018,7 +1018,6 @@ footer {
   min-height: 155px;
 }
 .plaintext,
-.summary,
 .smsPreview > div {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -1050,13 +1049,40 @@ footer {
 .destination small {
   display: block;
 }
-.summary {
-  max-height: 190px;
-  overflow: auto;
-  font-size: 13px;
+.plaintext {
+  background: white;
+  padding: 22px;
   line-height: 1.6;
-  border-left: 2px solid #cad6ee;
-  padding-left: 12px;
+  font-size: 15px;
+}
+.testLayout {
+  display: grid;
+  grid-template-columns: 316px minmax(0, 1fr);
+  overflow: auto;
+}
+.testLayout .test,
+.testMessage .preview {
+  overflow: visible;
+}
+.test {
+  border-right: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.testMessage {
+  display: flex;
+  flex-direction: column;
+}
+.testMessage .preview {
+  flex: 1;
+}
+@media (max-width: 800px) {
+  .testLayout {
+    display: block;
+  }
+  .test {
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+  }
 }
 .test p {
   font-size: 13px;

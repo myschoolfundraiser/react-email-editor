@@ -542,7 +542,7 @@ export function CampaignEditor(props: EditorProps) {
                           ? resolve(text, vars).length + ' characters for ' + people[contact].name
                           : m.plain === null
                             ? 'Editing creates a custom plain-text version.'
-                            : 'Custom plain text'}
+                            : 'Custom plain text · Changes here only affect the text version.'}
                       </small>
                       <span className="spacer" />
                       <button
@@ -980,32 +980,40 @@ export function CampaignEditor(props: EditorProps) {
         </Modal>
       )}
       {modal === 'test' && (
-        <Modal title="Send a test" close={close}>
+        <Modal title="Send a test" wide close={close}>
           <div className="previewTools">{formats(test, testing)}</div>
-          <section className="test">
-            <strong>Fill variables using</strong>
-            {chooser}
-            <div className="destination">
-              {test === 'SMS' ? <Smartphone /> : <Mail />}
-              <div>
-                <small>Only to you · Host</small>
-                <b>
-                  {(test === 'SMS' ? host.phone : host.email) || 'No verified destination available'}
-                </b>
+          <div className="testLayout">
+            <section className="test">
+              <strong>Fill variables using</strong>
+              {chooser}
+              <div className="destination">
+                {test === 'SMS' ? <Smartphone /> : <Mail />}
+                <div>
+                  <small>Only to you · Host</small>
+                  <b>
+                    {(test === 'SMS' ? host.phone : host.email) || 'No verified destination available'}
+                  </b>
+                </div>
+              </div>
+              {test === 'SMS' && props.phoneControl}
+              <p>
+                <FlaskConical /> This sends your current draft, including unsaved edits.
+              </p>
+              {test !== 'SMS' && (
+                <small>
+                  {test === 'Email'
+                    ? 'Most inboxes show the HTML email. Plain text is included as a fallback.'
+                    : 'This sends only the plain text version, without formatting or buttons.'}
+                </small>
+              )}
+            </section>
+            <div className="testMessage">
+              {test !== 'SMS' && <div className="context">{subject()}</div>}
+              <div className="preview" key={test}>
+                <Rendered m={m} vars={vars} tab={test} small={small} />
               </div>
             </div>
-            {test === 'SMS' && props.phoneControl}
-            {test !== 'SMS' && subject()}
-            <div className="summary">
-              {resolve(
-                test === 'SMS' ? m.sms : test === 'Email' ? autoText(m) : (m.plain ?? autoText(m)),
-                vars,
-              ) || 'This message is empty.'}
-            </div>
-            <p>
-              <FlaskConical /> This sends a real test to your verified destination only.
-            </p>
-          </section>
+          </div>
           {error && (
             <p className="modal-error" role="alert">
               {error}
@@ -1030,7 +1038,7 @@ export function CampaignEditor(props: EditorProps) {
               }
             >
               <Send />
-              Send {test === 'SMS' ? 'SMS' : 'email'} test
+              Send {test === 'SMS' ? 'SMS' : test === 'Email' ? 'email' : 'plain text'} test
             </button>
           </footer>
         </Modal>

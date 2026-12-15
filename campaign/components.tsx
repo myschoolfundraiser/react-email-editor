@@ -331,20 +331,30 @@ export function Rendered({
         <div>{resolve(m.sms, vars) || 'No SMS written yet'}</div>
       </div>
     );
+  const sheet = 'sheet ' + (small ? 'compact' : '');
+  if (tab === 'Plain text') {
+    const text = [
+      '{{eventName}}',
+      m.plain ?? autoText(m),
+      '{{schoolName}} · {{campaignName}}',
+      'Manage email preferences · Unsubscribe (test links disabled)',
+    ].join('\n\n');
+    return (
+      <div className={sheet}>
+        <div className="plaintext">{resolve(text, vars)}</div>
+      </div>
+    );
+  }
   return (
-    <div className={'sheet ' + (small ? 'compact' : '')}>
+    <div className={sheet}>
       <div className="mail">
         <Header vars={vars} />
         <div className="body">
-          {tab === 'Email' ? (
-            m.blocks.map((b) => (
-              <div className={'block ' + b.kind} key={b.id} style={{ textAlign: b.align }}>
-                <Visual b={b} vars={vars} />
-              </div>
-            ))
-          ) : (
-            <div className="plaintext">{resolve(m.plain ?? autoText(m), vars)}</div>
-          )}
+          {m.blocks.map((b) => (
+            <div className={'block ' + b.kind} key={b.id} style={{ textAlign: b.align }}>
+              <Visual b={b} vars={vars} />
+            </div>
+          ))}
         </div>
         <Footer vars={vars} />
       </div>
