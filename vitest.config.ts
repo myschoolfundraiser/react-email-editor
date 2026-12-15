@@ -4,6 +4,6 @@ export default defineConfig({
   test: {
     environment: 'happy-dom',
     globals: true,
-    include: ['src/**/*.test.{ts,tsx}'],
+    include: ['campaign/tests/*.test.{ts,tsx}', 'src/**/*.test.{ts,tsx}'],
   },
 });

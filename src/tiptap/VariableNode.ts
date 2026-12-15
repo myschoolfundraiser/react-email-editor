@@ -14,6 +14,9 @@ declare module '@tiptap/core' {
 
 export const VariableNode = Node.create({
   name: 'variable',
+  addOptions() {
+    return { label: (key: string) => `{{ ${key} }}` };
+  },
   group: 'inline',
   inline: true,
   atom: true,
@@ -45,7 +48,7 @@ export const VariableNode = Node.create({
         class: 'ee-variable-chip',
         contenteditable: 'false',
       }),
-      `{{ ${HTMLAttributes['data-variable-key']} }}`,
+      this.options.label(HTMLAttributes['data-variable-key']),
     ];
   },
 

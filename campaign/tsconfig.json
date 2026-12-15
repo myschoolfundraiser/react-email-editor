@@ -1,0 +1,12 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "..",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "emitDeclarationOnly": true,
+    "declarationMap": false,
+    "outDir": "./dist/types"
+  },
+  "include": ["*.tsx", "*.ts", "../src/css-modules.d.ts"],
+  "exclude": ["dist"]
+}
