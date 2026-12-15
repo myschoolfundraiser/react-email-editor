@@ -18,4 +18,12 @@ export function sanitizeRich(html: string): string {
 export function editorMarkup(html: string) {
   return intact(html, sanitizeRich(html));
 }
-export { condition, validCondition, mergeText, blockRule, visible } from './conditions';
+export {
+  operators,
+  operatorsFor,
+  condition,
+  validCondition,
+  mergeText,
+  blockRule,
+  visible,
+} from './conditions';

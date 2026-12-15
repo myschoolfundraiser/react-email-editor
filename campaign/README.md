@@ -28,3 +28,12 @@ Inline conditions occupy one text node. For example,
 `{{#if recipientRole eq Parent}}Log minutes{{else}}View progress{{/if}}`.
 Branches support text and variable tokens. A block's optional when field uses
 the same predicate, with a leading ! for the opposite branch.
+
+Set each variable’s `conditionType` to `text` (default), `number`, `date` or
+`enum`. Supply the allowed `choices` for enums. Use the same field metadata
+with `operatorsFor`, `validCondition`, `visible` and `mergeText` on the server.
+For dates use YYYY-MM-DD. Amounts use dollars and percentages use percentage
+points. Separate inclusive bounds with `..` and selected options with `|`.
+Examples include `firstName contains ay`, `minutesRemaining outside 0..60`,
+`eventStartDate between 2027-03-01..2027-03-31` and
+`paymentStatus oneOf Processing|Paid`. Missing values match only `empty`.
