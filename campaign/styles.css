@@ -2433,3 +2433,20 @@ select.linkChoices {
     padding: 6px 8px;
   }
 }
+
+.msf-editor.msf-editor-embedded {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+}
+.msf-editor-embedded .app {
+  height: clamp(31rem, calc(100dvh - 13rem), 65rem);
+}
+.msf-editor-embedded .embedded-templates button {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  margin-top: 8px;
+  padding: 9px 12px;
+  text-align: left;
+}
