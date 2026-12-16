@@ -109,6 +109,9 @@ export type Command =
   | { kind: 'save'; note: string; publish: boolean }
   | { kind: 'publish' | 'delete'; version: number };
 export interface EditorProps {
+  embeddedEmail?: {
+    templates: readonly { id: string; name: string; message: Message }[];
+  };
   template: Template;
   contacts: [Contact, ...Contact[]];
   host: { email?: string; phone?: string };

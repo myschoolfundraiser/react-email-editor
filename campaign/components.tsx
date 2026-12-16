@@ -52,10 +52,18 @@ export const kinds: Record<Kind, [string, typeof Type]> = {
 };
 export const channels = { Email: Mail, 'Plain text': FileText, SMS: MessageSquare };
 export type Channel = keyof typeof channels;
-export function Tabs({ tab, choose }: { tab: Channel; choose: (c: Channel) => void }) {
+export function Tabs({
+  tab,
+  choose,
+  emailOnly,
+}: {
+  tab: Channel;
+  choose: (c: Channel) => void;
+  emailOnly?: boolean;
+}) {
   return (
     <nav className="tabs" aria-label="Message format">
-      {(Object.keys(channels) as Channel[]).map((c) => {
+      {(Object.keys(channels) as Channel[]).filter((c) => !emailOnly || c !== 'SMS').map((c) => {
         const Icon = channels[c];
         return (
           <button key={c} aria-pressed={tab === c} onClick={() => choose(c)}>

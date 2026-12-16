@@ -88,7 +88,8 @@ type Dialog =
   | 'reset'
   | null;
 export function CampaignEditor(props: EditorProps) {
-  const { template: t, contacts: people, host, canPublish } = props;
+  const { template: t, contacts: people, host, canPublish, embeddedEmail } = props;
+  const Workspace = embeddedEmail ? 'div' : 'main';
   const [rule, editRule] = useState<string>();
   function openRule(key?: string) {
     editRule(key);
@@ -132,7 +133,7 @@ export function CampaignEditor(props: EditorProps) {
   }
   const [tab, switchTab] = useState<Channel>('Email'),
     [small, resize] = useState(false),
-    [panel, inspect] = useState<'blocks' | 'vars' | 'options'>('blocks'),
+    [panel, inspect] = useState<'blocks' | 'vars' | 'options' | 'templates'>('blocks'),
     [drawer, show] = useState(false);
   const [active, select] = useState(''),
     [contact, setContact] = useState(0),
@@ -376,7 +377,8 @@ export function CampaignEditor(props: EditorProps) {
     </select>
   );
   const chooser = <Person people={people} i={contact} set={setContact} />;
-  const formats = (c: Channel, set: (val: Channel) => void) => <Tabs tab={c} choose={set} />;
+  const formats = (c: Channel, set: (val: Channel) => void) =>
+    <Tabs tab={c} choose={set} emailOnly={!!embeddedEmail} />;
   const subject = (msg: Message = m) => (
     <div className="previewSubject">
       <small>Subject</small>
@@ -412,17 +414,17 @@ export function CampaignEditor(props: EditorProps) {
     );
   }
   return (
-    <div className="msf-editor">
-      <a className="skip" href="#main">
+    <div className={embeddedEmail ? 'msf-editor msf-editor-embedded' : 'msf-editor'}>
+      {!embeddedEmail && <a className="skip" href="#main">
         Skip to content
-      </a>
+      </a>}
       <div
         className="app"
         onClick={(e) => {
           if (!(e.target as Element).closest('.split')) expand(false);
         }}
       >
-        <header>
+        {!embeddedEmail && <header>
           <button
             className="back"
             title="All templates"
@@ -481,8 +483,8 @@ export function CampaignEditor(props: EditorProps) {
               </div>
             )}
           </div>
-        </header>
-        <main id="main" className="workspace">
+        </header>}
+        <Workspace id={embeddedEmail ? undefined : 'main'} className="workspace">
           <div className="toolbar">
             {formats(tab, changeTab)}
             <div className="deviceSlot">
@@ -511,6 +513,10 @@ export function CampaignEditor(props: EditorProps) {
               <button title="Redo" disabled={!future.length} onClick={() => undo(true)}>
                 <Redo2 />
               </button>
+              {embeddedEmail && <>
+                <button title="Preview" onClick={() => dialog('preview')}><Eye /> Preview</button>
+                <button title="Send test" disabled={!host.email} onClick={send}><Send /> Test email</button>
+              </>}
               <button className="panelButton" title="Editor tools" onClick={() => show(true)}>
                 <Settings2 />
               </button>
@@ -697,10 +703,15 @@ export function CampaignEditor(props: EditorProps) {
           {drawer && <div className="shade" onClick={() => show(false)} />}
           <aside className={drawer ? 'open' : ''}>
             <div className="sideTabs tabs">
-              <button disabled={tab !== 'Email'} aria-pressed={!showingVariables} onClick={clear}>
+              <button disabled={tab !== 'Email'} aria-pressed={!showingVariables && panel !== 'templates'} onClick={clear}>
                 <Blocks />
                 Blocks
               </button>
+              {embeddedEmail && (
+                <button disabled={tab !== 'Email'} aria-pressed={panel === 'templates'} onClick={() => { clear(); inspect('templates'); }}>
+                  Templates
+                </button>
+              )}
               <button aria-pressed={showingVariables} onClick={selectVars}>
                 <Braces />
                 Variables
@@ -710,7 +721,21 @@ export function CampaignEditor(props: EditorProps) {
               </button>
             </div>
             <div className="scroll">
-              {showingVariables ? (
+              {panel === 'templates' && embeddedEmail ? (
+                <section className="embedded-templates">
+                  <h3>Email templates</h3>
+                  {embeddedEmail.templates.length ? embeddedEmail.templates.map(({ id, name, message: source }) => (
+                    <button key={id} className="outline" onClick={() => {
+                      change({ subject: source.subject, blocks: source.blocks, plain: source.plain });
+                      clear();
+                      show(false);
+                      message(name + ' applied.');
+                    }}>
+                      {name}
+                    </button>
+                  )) : <p>No email templates are available.</p>}
+                </section>
+              ) : showingVariables ? (
                 <section>
                   <h3>Insert a variable</h3>
                   <p>Place your cursor in the message, then choose a variable.</p>
@@ -1034,7 +1059,7 @@ export function CampaignEditor(props: EditorProps) {
               Tests go only to your account
             </div>
           </aside>
-        </main>
+        </Workspace>
       </div>
       {modal === 'leave' && (
         <Modal title="Leave this working draft?" close={close}>
